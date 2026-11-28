@@ -7,6 +7,7 @@
 MicroNoise убирает шум микрофона в реальном времени и передаёт обработанный голос
 в Zoom, Discord, OBS, браузер и другие приложения через виртуальный аудиокабель.
 Текущая версия **1.3.0** написана на Rust для Windows x64.
+Поддерживаются языки RU/EN. (RU/EN languages ​​are supported).
 
 ![Главное окно MicroNoise](screenshot_for_github/micronoise_ui.png)
 
