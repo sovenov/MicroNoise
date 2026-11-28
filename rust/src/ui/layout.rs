@@ -649,13 +649,24 @@ fn main(l: &mut Layout<'_>, m: &Model) {
         true,
         false,
     );
+    let tools = Rect::new(331, 654, 179, 25);
+    l.button(
+        tools,
+        t("Мониторинг и запись…", "Monitoring and recording…"),
+        Action::Open(PanelKind::Tools),
+        GREEN,
+        true,
+        false,
+    );
     match m.dialog {
         Dialog::Volume { .. } => l.draw.frame(Rect::new(19, 654, 149, 25), GREEN),
         Dialog::Voice(_) => l.draw.frame(Rect::new(177, 654, 145, 25), GREEN),
+        Dialog::Tools => l.draw.frame(tools, GREEN),
         _ => {}
     }
+    let status_bounds = Rect::new(501, 621, 397, 25);
     if let Some(status) = &m.status {
-        l.text(Rect::new(334, 654, 340, 25), status, 11, false, ERROR);
+        l.text(status_bounds, status, 11, false, ERROR);
     } else if m.settings.power_on && !m.running {
         let status = if m.input < 0 {
             t("Выберите исходный микрофон", "Select a source microphone")
@@ -667,7 +678,7 @@ fn main(l: &mut Layout<'_>, m: &Model) {
         } else {
             t("Открытие устройств…", "Opening audio devices…")
         };
-        l.text(Rect::new(334, 654, 340, 25), status, 11, false, MUTED);
+        l.text(status_bounds, status, 11, false, MUTED);
     }
     l.draw.text(
         Rect::new(689, 654, 179, 25),

@@ -1042,6 +1042,9 @@ impl App {
             Action::Open(PanelKind::Volume) => {
                 model.tr("Фиксация громкости…", "Volume lock…").to_owned()
             }
+            Action::Open(PanelKind::Tools) => model
+                .tr("Мониторинг и запись…", "Monitoring and recording…")
+                .to_owned(),
             Action::Open(PanelKind::Voice) => format!(
                 "{}{}",
                 model.tr("Текущий пресет: ", "Current preset: "),
@@ -1652,18 +1655,23 @@ pub fn run(mut instance: SingleInstance, autostart: bool) -> Result<(), String> 
         }
         UpdateWindow(hwnd);
         let mut message: MSG = mem::zeroed();
-        loop {
+        let result = loop {
             match GetMessageW(&mut message, 0, 0, 0) {
-                -1 => return Err(std::io::Error::last_os_error().to_string()),
-                0 => break,
+                -1 => break Err(std::io::Error::last_os_error().to_string()),
+                0 => break Ok(()),
                 _ => {
                     TranslateMessage(&message);
                     DispatchMessageW(&message);
                 }
             }
+        };
+        // The installer can post WM_QUIT directly to this thread.
+        if IsWindow(hwnd) != 0 {
+            DestroyWindow(hwnd);
         }
+        drop(app);
         drop(instance);
-        Ok(())
+        result
     }
 }
 

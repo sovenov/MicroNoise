@@ -1,6 +1,7 @@
 param(
     [string] $InnoCompiler,
-    [string] $OutputDirectory
+    [string] $OutputDirectory,
+    [string] $CableDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +11,18 @@ $target = Join-Path $source 'target'
 $version = '1.3.0'
 $output = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $repo "dist\rust\$version" }
 $archiveName = "MicroNoise-$version-win-x64.zip"
+
+if (-not $CableDirectory) { $CableDirectory = Join-Path $repo 'VB-Cables' }
+if (-not (Test-Path -LiteralPath $CableDirectory -PathType Container)) {
+    throw 'VB-Cables folder is missing. Unpack both original cable packages there or pass -CableDirectory.'
+}
+$CableDirectory = (Resolve-Path -LiteralPath $CableDirectory).Path
+
+# .NET Framework writes Deflate entries even with CompressionLevel.NoCompression.
+$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+if (-not (Test-Path -LiteralPath $tar -PathType Leaf)) {
+    throw 'The Windows tar.exe build tool is required to create a ZIP in Store mode.'
+}
 
 if (-not $InnoCompiler) {
     $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
@@ -51,14 +64,14 @@ try {
     Copy-Item -LiteralPath $binary -Destination $portable
     Copy-Item -LiteralPath $licenseSource -Destination $portable -Recurse
 
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = Join-Path $staging $archiveName
-    [IO.Compression.ZipFile]::CreateFromDirectory(
-        $portable, $archive, [IO.Compression.CompressionLevel]::Optimal, $true)
+    $zip = Start-Process -FilePath $tar -WorkingDirectory $staging -NoNewWindow -Wait -PassThru `
+        -ArgumentList ('--format zip --options zip:compression=store -cf "{0}" MicroNoise' -f $archive)
+    if ($zip.ExitCode -ne 0) { throw "ZIP creation exited with code $($zip.ExitCode)" }
 
     $script = Join-Path $source 'installer\MicroNoise.iss'
     $setup = Start-Process -FilePath $InnoCompiler -WorkingDirectory $source -NoNewWindow -Wait -PassThru `
-        -ArgumentList ('/Qp "/DSourceDir={0}" "/O{1}" "{2}"' -f $portable, $staging, $script)
+        -ArgumentList ('/Qp "/DSourceDir={0}" "/DCableDir={1}" "/O{2}" "{3}"' -f $portable, $CableDirectory, $staging, $script)
     if ($setup.ExitCode -ne 0) { throw "Inno Setup exited with code $($setup.ExitCode)" }
 
     New-Item -ItemType Directory -Path $output -Force | Out-Null
